@@ -8,6 +8,8 @@
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--fg:#1c2430;--mut:#6b7686;--bd:#e1e5ea;--ac:#0a84c6}
 @media (prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b212a;--fg:#e6eaf0;--mut:#8b96a6;--bd:#2b3340;--ac:#4cb3ee}}
+html[data-theme=dark]{--bg:#12161c;--card:#1b212a;--fg:#e6eaf0;--mut:#8b96a6;--bd:#2b3340;--ac:#4cb3ee}
+html[data-theme=light]{--bg:#f6f7f9;--card:#fff;--fg:#1c2430;--mut:#6b7686;--bd:#e1e5ea;--ac:#0a84c6}
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
 header{padding:14px 20px;border-bottom:1px solid var(--bd);background:var(--card);position:sticky;top:0;z-index:1000}
@@ -29,6 +31,20 @@ th{cursor:pointer;color:var(--mut);font-weight:600}
 .wh td{text-align:center;padding:3px 2px;font-size:11px}
 .scroll{overflow-x:auto}
 .mut{color:var(--mut);font-size:12px}
+header{box-shadow:0 1px 8px rgba(0,0,0,.08)}
+h1{letter-spacing:-.01em}
+.card{border-top:3px solid var(--ac)}
+.card.warn{border-top-color:#e8a13a}.card.bad{border-top-color:#e5484d}.card.good{border-top-color:#30a46c}
+.badge{display:inline-block;padding:1px 7px;border-radius:99px;font-weight:600;font-size:12px}
+.b-good{background:rgba(48,164,108,.15);color:#1f7a4d}.b-warn{background:rgba(232,161,58,.18);color:#9a6a14}.b-bad{background:rgba(229,72,77,.15);color:#c62f36}
+@media (prefers-color-scheme:dark){.b-good{color:#5fd39a}.b-warn{color:#f0bc66}.b-bad{color:#ff8589}}
+html[data-theme=dark] .b-good{color:#5fd39a}html[data-theme=dark] .b-warn{color:#f0bc66}html[data-theme=dark] .b-bad{color:#ff8589}
+.legend{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--mut)}
+.legend .bar{flex:1;height:10px;border-radius:5px;background:linear-gradient(90deg,#2e9e5b,#f5d90a,#f08c00,#e5484d)}
+button{padding:6px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--fg);font:inherit;cursor:pointer}
+select:focus,button:focus{outline:2px solid var(--ac);outline-offset:1px}
+tbody tr:hover td{background:rgba(128,128,128,.07)}
+@media (max-width:640px){#map{height:340px}main{padding:10px}header{padding:10px 12px}.card b{font-size:20px}}
 </style>
 </head>
 <body>
@@ -36,7 +52,7 @@ th{cursor:pointer;color:var(--mut);font-weight:600}
   <h1>IDS BK – štatistiky meškaní a heatmapy</h1>
   <div class="ctl">
     <select id="kind"></select><select id="value"></select><select id="dtp"></select>
-    <span class="mut" id="upd" style="align-self:center"></span>
+    <span class="mut" id="upd" style="align-self:center"></span><button id="theme" type="button">Tmavý režim</button>
   </div>
 </header>
 <main>
@@ -47,7 +63,7 @@ th{cursor:pointer;color:var(--mut);font-weight:600}
       <option value="share">podiel meškajúcich vozidiel (≥ 3 min)</option>
       <option value="traffic">hustota premávky</option></select>
     <select id="style"><option value="smooth">plynulá</option><option value="grid">mriežka (presná, s detailom po nabehnutí myšou)</option></select></h2>
-    <div id="map"></div>
+    <div id="map"></div><div class="legend"><span>malé meškanie</span><div class="bar"></div><span>veľké meškanie</span></div>
   </div>
   <div class="grid2">
     <div class="box"><h2>Meškanie podľa hodiny</h2><canvas id="cHour"></canvas></div>
@@ -71,6 +87,7 @@ const GRID=0.004;
 let idx,data,charts={},map,layer,sortKey="n",sortDir=-1;
 Chart.defaults.color=getComputedStyle(document.body).color;
 Chart.defaults.borderColor="rgba(128,128,128,.2)";
+const badge=v=>`<span class="badge ${v>=3?"b-bad":v>=1.5?"b-warn":"b-good"}">${v}</span>`;
 const j=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(u);return r.json()};
 const opt=(sel,items)=>{sel.innerHTML=items.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")};
 
@@ -104,7 +121,7 @@ async function load(){
   $("cards").innerHTML=[
     [s.n.toLocaleString("sk-SK"),"pozorovaní"],[data.days,"dní dát"],
     [s.avg+" min","priemerné meškanie"],[s.p3+" %","meškajú ≥ 3 min"],[s.p5+" %","meškajú ≥ 5 min"],[s.max+" min","max. meškanie"]
-  ].map(([a,b])=>`<div class="card"><b>${a}</b><span>${b}</span></div>`).join("");
+  ].map(([a,b],i)=>`<div class="card ${i===2?(s.avg>=3?"bad":s.avg>=1.5?"warn":"good"):i===3?(s.p3>=30?"bad":s.p3>=15?"warn":"good"):i===4?(s.p5>=15?"bad":s.p5>=7?"warn":"good"):""}"><b>${a}</b><span>${b}</span></div>`).join("");
   chart("cHour",{type:"bar",data:{labels:[...Array(24).keys()].map(h=>h+":00"),datasets:[
     {label:"priem. meškanie (min)",data:data.by_hour.map(x=>x.avg),backgroundColor:"#0a84c6",yAxisID:"y"},
     {label:"≥ 3 min (%)",data:data.by_hour.map(x=>x.p3),type:"line",borderColor:"#e5484d",yAxisID:"y1",tension:.3}]},
@@ -132,11 +149,11 @@ function matrix(){
 }
 function tables(){
   $("tType").innerHTML="<tr><th>Typ</th><th>n</th><th>priem. min</th><th>≥3 min %</th><th>max</th></tr>"+
-    data.by_type.map(r=>`<tr><td>${TYPES[r.type]||r.type}</td><td>${r.n}</td><td>${r.avg}</td><td>${r.p3}</td><td>${r.max}</td></tr>`).join("");
+    data.by_type.map(r=>`<tr><td>${TYPES[r.type]||r.type}</td><td>${r.n}</td><td>${badge(r.avg)}</td><td>${r.p3}</td><td>${r.max}</td></tr>`).join("");
   const rows=[...data.by_line].sort((a,b)=>(a[sortKey]>b[sortKey]?1:-1)*sortDir).slice(0,60);
   const th=(k,l)=>`<th data-k="${k}">${l}${sortKey===k?(sortDir>0?" ▲":" ▼"):""}</th>`;
   $("tLine").innerHTML="<tr>"+th("line","Linka")+th("type","Typ")+th("n","n")+th("avg","priem. min")+th("p3","≥3 min %")+th("max","max")+"</tr>"+
-    rows.map(r=>`<tr><td>${r.line}</td><td>${TYPES[r.type]||r.type}</td><td>${r.n}</td><td>${r.avg}</td><td>${r.p3}</td><td>${r.max}</td></tr>`).join("");
+    rows.map(r=>`<tr><td>${r.line}</td><td>${TYPES[r.type]||r.type}</td><td>${r.n}</td><td>${badge(r.avg)}</td><td>${r.p3}</td><td>${r.max}</td></tr>`).join("");
   $("tLine").querySelectorAll("th").forEach(e=>e.onclick=()=>{const k=e.dataset.k;sortDir=sortKey===k?-sortDir:-1;sortKey=k;tables()});
 }
 function drawHeat(){
@@ -157,6 +174,15 @@ function drawHeat(){
   }
   layer.addTo(map);
 }
+const savedTheme=localStorage.getItem("theme");
+if(savedTheme)document.documentElement.dataset.theme=savedTheme;
+const themeBtn=$("theme");
+const syncThemeBtn=()=>themeBtn.textContent=(document.documentElement.dataset.theme==="dark"||(!document.documentElement.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches))?"Svetlý režim":"Tmavý režim";
+syncThemeBtn();
+themeBtn.onclick=()=>{const dark=document.documentElement.dataset.theme==="dark"||(!document.documentElement.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);
+  document.documentElement.dataset.theme=dark?"light":"dark";
+  localStorage.setItem("theme",document.documentElement.dataset.theme);
+  Chart.defaults.color=getComputedStyle(document.body).color;syncThemeBtn();load();trend()};
 init();
 </script>
 </body>
