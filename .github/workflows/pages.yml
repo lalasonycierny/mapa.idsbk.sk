@@ -3,7 +3,7 @@ name: Štatistiky a heatmapy
 on:
   push:
     branches: [main]
-    paths: ["data/**", "analyze.py", "docs/**", "requirements.txt", ".github/workflows/pages.yml"]
+    paths: ["data/**", "analyze.py", "docs/**", "requirements.txt", ".github/workflows/pages.yml","config.py"]
   workflow_dispatch:
 
 permissions:
