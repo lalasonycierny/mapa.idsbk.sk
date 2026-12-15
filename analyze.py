@@ -9,6 +9,13 @@ GRID = 0.004
 MAX_DAYS = 90          # koľko posledných jednotlivých dní sa generuje
 MIN_LINE_N = 20        # min. počet pozorovaní, aby linka bola v rebríčku
 MIN_CELL_N = 3         # min. počet pozorovaní v bunke heatmapy
+DELAY_CAP = 30         # strop meškania na pozorovanie (min), ako v aggregate.py:
+                       # stojace vozidlá na konečnej/vo vozovni (meškanie aj
+                       # cez 1 000 min) by inak skresľovali priemery aj
+                       # heatmapu. Staršie denné agregáty vznikli bez stropu,
+                       # preto sa tu súčet riadku oreže na n * DELAY_CAP;
+                       # pri nových agregátoch (strop už na pozorovanie) je
+                       # to bez účinku.
 SK = holidays.country_holidays("SK")
 DAYTYPES = {"all": "Všetky dni", "workdays": "Pracovné dni", "weekend": "Víkendy a sviatky"}
 KINDS = {"all": "Celé obdobie", "last7": "Posledných 7 dní", "last30": "Posledných 30 dní",
@@ -21,7 +28,13 @@ def load(kind):
         x = pd.read_csv(f)
         x["date"] = f.name.split("_")[0]
         parts.append(x)
-    return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
+    if not parts:
+        return pd.DataFrame()
+    df = pd.concat(parts, ignore_index=True)
+    df["sum_delay"] = df["sum_delay"].clip(upper=df["n"] * DELAY_CAP)
+    if "max_delay" in df:
+        df["max_delay"] = df["max_delay"].clip(upper=DELAY_CAP)
+    return df
 
 
 def decorate(df):

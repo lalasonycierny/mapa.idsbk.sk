@@ -17,6 +17,10 @@ DB = ROOT / "idsbk.db"
 OUT = ROOT / "data" / "daily"
 TZ = "Europe/Bratislava"
 GRID = 0.004          # veľkosť bunky heatmapy v stupňoch (~450 m x 300 m)
+DELAY_CAP = 30        # strop meškania na pozorovanie (min); vozidlá stojace na
+                      # konečnej/vo vozovni majú meškanie aj cez 1 000 min a
+                      # bez stropu skresľujú priemery aj heatmapu. Rovnaký
+                      # strop používa analyze.py pre staršie agregáty.
 
 
 def _utc(day):
@@ -32,7 +36,8 @@ def aggregate_day(con, day):
     df["hour"] = pd.to_datetime(df["ts"], utc=True).dt.tz_convert(TZ).dt.hour
     df["line"] = df["line"].fillna("?").astype(str)
     df["line_type"] = df["line_type"].fillna("?").astype(str)
-    df["delay_min"] = pd.to_numeric(df["delay_min"], errors="coerce").fillna(0).clip(lower=0)
+    df["delay_min"] = (pd.to_numeric(df["delay_min"], errors="coerce").fillna(0)
+                         .clip(lower=0, upper=DELAY_CAP))
     df["d3"] = (df["delay_min"] >= 3).astype(int)
     df["d5"] = (df["delay_min"] >= 5).astype(int)
     OUT.mkdir(parents=True, exist_ok=True)
