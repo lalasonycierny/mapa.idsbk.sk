@@ -12,15 +12,12 @@ import sqlite3, sys, datetime as dt
 from pathlib import Path
 import pandas as pd
 
+from config import DELAY_CAP, GRID
+
 ROOT = Path(__file__).resolve().parent
 DB = ROOT / "idsbk.db"
 OUT = ROOT / "data" / "daily"
 TZ = "Europe/Bratislava"
-GRID = 0.004          # veľkosť bunky heatmapy v stupňoch (~450 m x 300 m)
-DELAY_CAP = 30        # strop meškania na pozorovanie (min); vozidlá stojace na
-                      # konečnej/vo vozovni majú meškanie aj cez 1 000 min a
-                      # bez stropu skresľujú priemery aj heatmapu. Rovnaký
-                      # strop používa analyze.py pre staršie agregáty.
 
 
 def _utc(day):

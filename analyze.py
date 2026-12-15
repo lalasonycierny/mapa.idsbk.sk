@@ -3,19 +3,16 @@ import json, datetime as dt
 from pathlib import Path
 import pandas as pd, holidays
 
+from config import DELAY_CAP, GRID
+
 ROOT = Path(__file__).resolve().parent
 DAILY, OUT = ROOT / "data" / "daily", ROOT / "docs" / "data"
-GRID = 0.004
 MAX_DAYS = 90          # koľko posledných jednotlivých dní sa generuje
 MIN_LINE_N = 20        # min. počet pozorovaní, aby linka bola v rebríčku
 MIN_CELL_N = 3         # min. počet pozorovaní v bunke heatmapy
-DELAY_CAP = 30         # strop meškania na pozorovanie (min), ako v aggregate.py:
-                       # stojace vozidlá na konečnej/vo vozovni (meškanie aj
-                       # cez 1 000 min) by inak skresľovali priemery aj
-                       # heatmapu. Staršie denné agregáty vznikli bez stropu,
-                       # preto sa tu súčet riadku oreže na n * DELAY_CAP;
-                       # pri nových agregátoch (strop už na pozorovanie) je
-                       # to bez účinku.
+# Staršie denné agregáty vznikli bez stropu DELAY_CAP (config.py), preto
+# load() súčet riadku oreže na n * DELAY_CAP; pri nových agregátoch
+# (strop už na pozorovanie v aggregate.py) je to bez účinku.
 SK = holidays.country_holidays("SK")
 DAYTYPES = {"all": "Všetky dni", "workdays": "Pracovné dni", "weekend": "Víkendy a sviatky"}
 KINDS = {"all": "Celé obdobie", "last7": "Posledných 7 dní", "last30": "Posledných 30 dní",
@@ -31,9 +28,16 @@ def load(kind):
     if not parts:
         return pd.DataFrame()
     df = pd.concat(parts, ignore_index=True)
+    # Niektorý typ agregátu nemusí mať všetky stĺpce (grid nemá max_delay
+    # ani d5) a starší súbor môže niektorý stĺpec postrádať úplne; chýbajúce
+    # hodnoty doplň nulou, nech load() ani summarize() nespadnú na KeyError.
+    # Rovnako ošetri NaN po concat, ak stĺpec chýba len v časti súborov.
+    for col in ("n", "sum_delay", "d3", "d5", "max_delay"):
+        if col not in df:
+            df[col] = 0
+        df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0)
     df["sum_delay"] = df["sum_delay"].clip(upper=df["n"] * DELAY_CAP)
-    if "max_delay" in df:
-        df["max_delay"] = df["max_delay"].clip(upper=DELAY_CAP)
+    df["max_delay"] = df["max_delay"].clip(upper=DELAY_CAP)
     return df
 
 
